@@ -67,6 +67,11 @@ window.__ModuleLoader__.load({
         changedLabel: '变化',
         soleProvider: '唯一提供',
         soleConsumer: '唯一消费者',
+        impact: '影响面',
+        teardown: '上次卸载耗时',
+        slowTeardown: '偏慢',
+        declared: '声明未加载',
+        assurance: '只统计 Cordis 托管、已登记的注册项；没登记过的外部资源无法证明已释放',
         unused: '无人使用',
         viewTable: '表',
         export: '导出',
@@ -162,6 +167,11 @@ window.__ModuleLoader__.load({
         changedLabel: 'changed',
         soleProvider: 'sole provider',
         soleConsumer: 'sole consumer',
+        impact: 'Blast radius',
+        teardown: 'Last teardown',
+        slowTeardown: 'slow',
+        declared: 'declared, not loaded',
+        assurance: 'Only Cordis-managed registrations are counted; external resources that were never registered cannot be proven released',
         unused: 'unused',
         viewTable: 'Table',
         export: 'Export',
@@ -575,6 +585,13 @@ window.__ModuleLoader__.load({
       return `${Math.floor(hours / 24)}d${hours % 24}h`
     }
 
+    /** Short durations keep the millisecond detail that fmtAgo rounds away. */
+    function fmtMs(ms) {
+      if (!(ms >= 0)) return '—'
+      if (ms < 1000) return `${Math.round(ms)}ms`
+      return `${(ms / 1000).toFixed(1)}s`
+    }
+
     function Row(props) {
       const content = [
         h('code', { key: 'main', className: props.tone || undefined }, props.main),
@@ -628,6 +645,12 @@ window.__ModuleLoader__.load({
                 [t('group'), node.entry.group ? 'yes' : null],
                 [t('disabled'), node.entry.disabled ? 'yes' : null],
                 [t('childEntries'), node.entry.childEntries || null],
+                [
+                  t('impact'),
+                  node.impact && node.impact.transitive
+                    ? `${node.impact.transitive} (${node.impact.direct} ${t('consumers')})`
+                    : null,
+                ],
               ],
             }),
           ),
@@ -679,8 +702,15 @@ window.__ModuleLoader__.load({
                 [t('loads'), timing.loads > 0 ? timing.loads : '—'],
                 [t('restarts'), timing.restarts > 0 ? timing.restarts : null],
                 [t('observedFor'), fmtAgo(timing.observingMs)],
+                [
+                  t('teardown'),
+                  timing.teardownMs != null
+                    ? `${fmtMs(timing.teardownMs)}${timing.teardownMs > 2000 ? ` · ${t('slowTeardown')}` : ''}`
+                    : null,
+                ],
               ],
             }),
+            h('div', { className: 'cc-muted', style: { fontSize: 10, marginTop: 5, lineHeight: 1.6 } }, t('assurance')),
           ),
         )
       }
@@ -752,7 +782,10 @@ window.__ModuleLoader__.load({
                 main: dep.service,
                 side: `${dep.ok ? '' : t('missing')}${dep.provider ? ' ← ' + dep.provider : ''}`.trim() || undefined,
                 tone: dep.ok ? 'cc-good' : 'cc-bad',
-                tags: dep.ok ? (dep.soleConsumer ? [t('soleConsumer')] : []) : [],
+                tags: [
+                  ...(dep.declared ? [t('declared')] : []),
+                  ...(dep.ok && dep.soleConsumer ? [t('soleConsumer')] : []),
+                ],
               }),
             ),
           ),

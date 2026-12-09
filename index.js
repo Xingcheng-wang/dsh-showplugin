@@ -89,7 +89,8 @@ function classifyOrigin(specifier) {
   return origin
 }
 
-/** Group effect labels so a plugin's registrations read as an inventory. */function classifyEffect(label) {
+/** Group effect labels so a plugin's registrations read as an inventory. */
+function classifyEffect(label) {
   const text = String(label || '')
   if (text.includes('ctx.on(')) return 'listener'
   if (text.includes('ctx.provide(')) return 'service'
@@ -101,6 +102,11 @@ function classifyOrigin(specifier) {
   if (/route|webserver|upgrade/i.test(text)) return 'route'
   if (/command/i.test(text)) return 'command'
   if (/section|prompt|context/i.test(text)) return 'prompt'
+  // Anything that looks like it owns an OS resource deserves its own bucket:
+  // these are the registrations that can outlive a plugin if cleanup is missed.
+  if (/(timer|interval|watch|worker|process|socket|server|stream|close|dispose|cleanup|teardown|pty)/i.test(text)) {
+    return 'resource'
+  }
   return 'other'
 }
 
@@ -200,6 +206,9 @@ function createCollector(ctx) {
   const stateSince = new Map()
   const transitions = new Map()
   const dispatches = new Map()
+  // Lifecycle durations: a fiber is "unloading" until it is "disposed".
+  const unloadingAt = new Map()
+  const teardownByEntry = new Map()
   const serviceChanges = new Map()
   const logStats = new Map()
   const seen = new Map()
@@ -233,6 +242,13 @@ function createCollector(ctx) {
   function note(uid, name, entryId) {
     if (uid == null) return
     seen.set(uid, { name, entryId: entryId ?? null })
+  }
+
+  /** Loader entry id that owns this fiber, when the loader can tell us. */
+  function entryKeyFor(fiber) {
+    const loader = safe(() => ctx.get('loader', false), undefined)
+    if (!loader || typeof loader.locate !== 'function') return null
+    return safe(() => loader.locate(fiber), null)
   }
 
   /** Readable owner label: uid 0 is the root fiber, not a dead one. */
@@ -296,7 +312,20 @@ function createCollector(ctx) {
       if (!fiber || fiber === ctx.fiber) return
       if (fiber.uid == null) return
       note(fiber.uid, safe(() => fiber.name, '?'), null)
-      recordState(fiber.uid, stateName(oldValue), stateName(fiber.state))
+      const next = stateName(fiber.state)
+      const previous = stateName(oldValue)
+      // Teardown is the one lifecycle duration Cordis reports: unloading → disposed.
+      if (next === 'unloading') {
+        unloadingAt.set(fiber.uid, Date.now())
+      } else if (next === 'disposed') {
+        const startedAt = unloadingAt.get(fiber.uid)
+        unloadingAt.delete(fiber.uid)
+        if (startedAt != null) {
+          const key = safe(() => fiber.entry?.id, null) ?? entryKeyFor(fiber)
+          if (key) teardownByEntry.set(key, Date.now() - startedAt)
+        }
+      }
+      recordState(fiber.uid, previous, next)
       touch()
     })
 
@@ -366,6 +395,14 @@ function createCollector(ctx) {
             origin: classifyOrigin(safe(() => entry.options?.name, '')),
             disabled: safe(() => entry.disabled === true, false),
             group: safe(() => entry.options?.group === true, false),
+            // Declared injects still describe a plugin that never got a fiber
+            // (disabled entries), so the dependency column is never blank.
+            declared: safe(() => {
+              const declared = entry.options?.inject
+              if (Array.isArray(declared)) return declared.filter((name) => typeof name === 'string')
+              if (declared && typeof declared === 'object') return Object.keys(declared)
+              return []
+            }, []),
             fiberUid,
           }
           entries.push(row)
@@ -713,6 +750,17 @@ function createCollector(ctx) {
         lines.push(`  ${name} → ${consumers.length} consumer(s)${flag}${consumers.length ? `: ${consumers.slice(0, 6).join(', ')}` : ''}`)
       }
 
+      const blastKey = entry ? entry.id : keyOfUid(snap, fiber.uid)
+      const blast = impactOf(snap, blastKey)
+      if (blast.transitive > 0) {
+        lines.push('')
+        lines.push(`blast radius: ${blast.transitive} plugin(s) lose a service if this stops (${blast.direct} direct)`)
+      }
+      const teardown = entry ? teardownByEntry.get(entry.id) : null
+      if (teardown != null) {
+        lines.push(`last teardown: ${teardown}ms${teardown > 2000 ? ' (slow)' : ''}`)
+      }
+
       if (fiber.effectLabels && fiber.effectLabels.length) {
         const byKind = new Map()
         for (const label of fiber.effectLabels) {
@@ -960,7 +1008,9 @@ function createCollector(ctx) {
         state: entry.disabled ? 'disabled' : isSelf ? 'active' : fiber ? fiber.state : 'not started',
         consumers: fiber ? consumers.get(fiber.uid) ?? 0 : 0,
         provides: fiber ? fiber.provided.length : 0,
-        deps: fiber ? [fiber.inject.length - fiber.missing.length, fiber.inject.length] : [0, 0],
+        deps: fiber
+          ? [fiber.inject.length - fiber.missing.length, fiber.inject.length]
+          : [0, (entry.declared || []).length],
         warns: fiber ? (fiber.logs?.error ?? 0) + (fiber.logs?.warn ?? 0) : 0,
         listens: fiber ? fiber.listens.length : 0,
         restarts: fiber ? Math.max(0, fiber.transitions.filter((step) => step.to === 'active').length - 1) : 0,
@@ -1064,7 +1114,9 @@ function createCollector(ctx) {
         consumers: fiber ? consumers.get(fiber.uid) ?? 0 : 0,
         provides: fiber ? fiber.provided.length : 0,
         warns: fiber ? (fiber.logs?.error ?? 0) + (fiber.logs?.warn ?? 0) : 0,
-        deps: fiber ? [fiber.inject.length - fiber.missing.length, fiber.inject.length] : [0, 0],
+        deps: fiber
+          ? [fiber.inject.length - fiber.missing.length, fiber.inject.length]
+          : [0, (entry ? (entry.declared || []).length : 0)],
       }
       if (entry) {
         const isSelf = entry.fiberUid != null && entry.fiberUid === selfUid
@@ -1248,6 +1300,37 @@ function createCollector(ctx) {
     return found
   }
 
+  /** Direct and transitive dependents of one node (blast radius). */
+  function impactOf(snap, focus) {
+    if (!focus) return { direct: 0, transitive: 0 }
+    const dependents = new Map()
+    for (const service of snap.services) {
+      const from = keyOfUid(snap, service.providerUid)
+      if (!from) continue
+      let set = dependents.get(from)
+      if (!set) {
+        set = new Set()
+        dependents.set(from, set)
+      }
+      for (const uid of service.dependentUids) {
+        const to = keyOfUid(snap, uid)
+        if (to && to !== from) set.add(to)
+      }
+    }
+    const visited = new Set([focus])
+    const queue = [focus]
+    while (queue.length) {
+      const current = queue.shift()
+      for (const next of dependents.get(current) ?? []) {
+        if (visited.has(next)) continue
+        visited.add(next)
+        queue.push(next)
+      }
+    }
+    const directSet = dependents.get(focus)
+    return { direct: directSet ? directSet.size : 0, transitive: Math.max(0, visited.size - 1) }
+  }
+
   /** Structured projection of one node, for the inspector and the mind map. */
   function node(raw) {
     const snap = snapshot()
@@ -1274,6 +1357,7 @@ function createCollector(ctx) {
       ? snap.entries.filter((candidate) => candidate.id !== entry.id && parentOf(candidate.id) === parentOf(entry.id))
       : []
 
+    const declaredDeps = entry && Array.isArray(entry.declared) ? entry.declared : []
     const deps = fiber
       ? fiber.inject.map((name) => {
           const impl = snap.services.find((service) => service.name === name)
@@ -1288,7 +1372,17 @@ function createCollector(ctx) {
             soleConsumer: impl ? impl.dependentUids.length === 1 : false,
           }
         })
-      : []
+      : // No live fiber: fall back to the injects the config declares, so a
+        // disabled plugin still shows what it would have wired.
+        declaredDeps.map((name) => ({
+          service: name,
+          ok: false,
+          provider: null,
+          providerState: null,
+          providerK: null,
+          soleConsumer: false,
+          declared: true,
+        }))
 
     const provides = fiber
       ? fiber.provided.map((name) => {
@@ -1345,6 +1439,9 @@ function createCollector(ctx) {
         ? fiber.state
         : 'unknown'
 
+    // ---- blast radius: who loses a service (transitively) if this stops ----
+    const impact = impactOf(snap, focus)
+
     // ---- developer extras: config, patch row, effect inventory, timing ----
     const entryOptions = entry ? entryOptionsFor(entry.id) : null
 
@@ -1386,6 +1483,8 @@ function createCollector(ctx) {
       restarts: Math.max(0, loads - 1),
       observedMs: transitions.length ? Date.now() - transitions[0].at : null,
       hiddenEffects: fiber ? Math.max(0, (fiber.effectTotal || 0) - (fiber.effectLabels || []).length) : 0,
+      // Last observed unloading → disposed duration for this entry, if any.
+      teardownMs: entry ? teardownByEntry.get(entry.id) ?? null : null,
     }
 
     return {
@@ -1423,6 +1522,7 @@ function createCollector(ctx) {
       deps,
       provides,
       listens,
+      impact,
       effectGroups,
       config,
       patch,
