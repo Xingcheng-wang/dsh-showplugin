@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 352" width="880" height="352" role="img" aria-label="dsh-showplugin architecture: read-only sources feed a collector that serves an HTTP API and an agent tool">
+  <rect x="1" y="1" width="878" height="350" rx="14" fill="#f7f8fa" stroke="#e2e6ee"/>
+  <text x="34" y="44" font-family="ui-sans-serif,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="16" font-weight="700" fill="#2b3347">dsh-showplugin</text>
+  <text x="34" y="66" font-family="ui-sans-serif,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12" fill="#6b778c">只读的 Cordis 组成视图 · 采集 → 出口 → 三个视图与一个 Agent 工具</text>
+
+  <!-- sources -->
+  <g font-family="ui-sans-serif,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11.5" fill="#3c4559">
+    <text x="34" y="100" font-size="10" letter-spacing="1.2" fill="#8b95a8">运行时可读数据</text>
+    <rect x="34" y="110" width="212" height="30" rx="7" fill="#ffffff" stroke="#dfe4ee"/>
+    <text x="46" y="130">loader 条目 · 模块 · 配置</text>
+    <rect x="34" y="146" width="212" height="30" rx="7" fill="#ffffff" stroke="#dfe4ee"/>
+    <text x="46" y="166">fiber 状态机 · 迁移</text>
+    <rect x="34" y="182" width="212" height="30" rx="7" fill="#ffffff" stroke="#dfe4ee"/>
+    <text x="46" y="202">服务依赖 reflect store</text>
+    <rect x="34" y="218" width="212" height="30" rx="7" fill="#ffffff" stroke="#dfe4ee"/>
+    <text x="46" y="238">事件总线监听与派发</text>
+    <rect x="34" y="254" width="212" height="30" rx="7" fill="#ffffff" stroke="#dfe4ee"/>
+    <text x="46" y="274">日志（按 fiber 归因）</text>
+  </g>
+
+  <!-- arrows in -->
+  <g stroke="#c3cbdb" stroke-width="1.4" fill="none">
+    <path d="M246 125 h44"/>
+    <path d="M246 161 h44"/>
+    <path d="M246 197 h44"/>
+    <path d="M246 233 h44"/>
+    <path d="M246 269 h44"/>
+  </g>
+
+  <!-- collector -->
+  <rect x="292" y="110" width="188" height="174" rx="10" fill="#ffffff" stroke="#cfd8e8"/>
+  <text x="308" y="136" font-family="ui-sans-serif,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#2b3347">Collector</text>
+  <text x="308" y="156" font-family="ui-sans-serif,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10.5" fill="#6b778c">单次同步快照</text>
+  <text x="308" y="174" font-family="ui-sans-serif,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10.5" fill="#6b778c">safe() 逐字段降级</text>
+  <text x="308" y="192" font-family="ui-sans-serif,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10.5" fill="#6b778c">计数 O(1) 累加</text>
+  <text x="308" y="210" font-family="ui-sans-serif,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10.5" fill="#6b778c">密钥出 Host 前脱敏</text>
+  <rect x="308" y="226" width="156" height="24" rx="6" fill="#eef3fd" stroke="#c9d8f7"/>
+  <text x="386" y="242" text-anchor="middle" font-family="ui-sans-serif,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10.5" fill="#2e6fd6">只读 · 不写任何状态</text>
+  <text x="308" y="270" font-family="ui-sans-serif,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10.5" fill="#6b778c">自观测排除</text>
+
+  <!-- arrows out -->
+  <g stroke="#c3cbdb" stroke-width="1.4" fill="none">
+    <path d="M480 150 h44"/>
+    <path d="M480 250 h44"/>
+  </g>
+
+  <!-- outputs -->
+  <rect x="524" y="110" width="322" height="86" rx="10" fill="#ffffff" stroke="#cfd8e8"/>
+  <text x="540" y="134" font-family="ui-sans-serif,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#2b3347">HTTP 只读路由</text>
+  <text x="540" y="154" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="10.5" fill="#2e6fd6">/cordis/api/{overview,graph,node}</text>
+  <text x="540" y="172" font-family="ui-sans-serif,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10.5" fill="#6b778c">+ SSE 变更信号 · 仅回环与私网对端</text>
+  <text x="540" y="188" font-family="ui-sans-serif,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10.5" fill="#6b778c">→ 插件页「运行状态」标签</text>
+
+  <rect x="524" y="210" width="322" height="74" rx="10" fill="#ffffff" stroke="#cfd8e8"/>
+  <text x="540" y="234" font-family="ui-sans-serif,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#2b3347">Agent 工具</text>
+  <text x="540" y="253" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="10.5" fill="#8b5cf6">describe_composition</text>
+  <text x="540" y="271" font-family="ui-sans-serif,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10.5" fill="#6b778c">7 个视图 · 可在对话里直接排障</text>
+
+  <!-- views strip -->
+  <g font-family="ui-sans-serif,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="10.5">
+    <rect x="524" y="294" width="100" height="26" rx="6" fill="#f2f4f8" stroke="#dfe4ee"/>
+    <text x="574" y="311" text-anchor="middle" fill="#3c4559">力导向图</text>
+    <rect x="632" y="294" width="100" height="26" rx="6" fill="#f2f4f8" stroke="#dfe4ee"/>
+    <text x="682" y="311" text-anchor="middle" fill="#3c4559">思维导图</text>
+    <rect x="740" y="294" width="106" height="26" rx="6" fill="#f2f4f8" stroke="#dfe4ee"/>
+    <text x="793" y="311" text-anchor="middle" fill="#3c4559">可排序表格</text>
+  </g>
+</svg>

@@ -1,0 +1,4 @@
+- insert:
+    - id: cordis-composition
+      name: '@local/dsh-cordis-composition'
+      config: {}

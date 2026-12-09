@@ -1,0 +1,49 @@
+{
+  "name": "@local/dsh-cordis-composition",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only inspector for the running Cordis composition: per-plugin fibers, service dependencies, and communication.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Xingcheng-wang/dsh-showplugin.git"
+  },
+  "homepage": "https://github.com/Xingcheng-wang/dsh-showplugin#readme",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "cordis",
+    "observability",
+    "inspector"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "README.md",
+    "icon.svg"
+  ],
+  "scripts": {
+    "test": "node test/selftest.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  }
+}

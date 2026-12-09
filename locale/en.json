@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Cordis composition",
+    "description": "Describes the Cordis plugins this Harness is assembled from. Ask the agent to run the describe_composition tool to see every plugin entry, the fiber state of each one, the services it requires and provides (including which missing service is holding a plugin in pending), and event-bus traffic between plugins. Read-only: it never starts, stops, or reconfigures a plugin, and it excludes itself from the counts. Turn it off to remove the tool."
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Cordis 组成",
+    "description": "描述组装出这个 Harness 的 Cordis 插件：让 Agent 运行 describe_composition 工具，即可查看每个插件条目、各自的 fiber 状态、依赖与提供的服务（以及是哪个缺失的服务把它卡在 pending），还有插件之间的事件总线通信。只读：不会启动、停止或重配任何插件，并把自身排除在统计之外。关闭此插件即移除该工具。"
+  }
+}
