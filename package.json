@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-cordis-composition",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Read-only inspector for the running Cordis composition: per-plugin fibers, service dependencies, and communication.",
